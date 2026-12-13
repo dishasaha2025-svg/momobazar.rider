@@ -22,15 +22,20 @@ jobs:
 
       - name: Prepare web files and icon
         run: |
+          ls -la
           mkdir -p www assets
           cp rider.html www/index.html
           cp manifest.webmanifest sw.js www/
-          cp "$(ls icon-192* | head -n1)" www/icon-192.png
-          cp "$(ls icon-512* | head -n1)" www/icon-512.png
-          if command -v convert >/dev/null 2>&1; then
-            convert www/icon-512.png -resize 1024x1024 assets/icon.png
-          else
-            cp www/icon-512.png assets/icon.png
+          F192=$(find . -maxdepth 2 -iname '*192*.png' | head -n1)
+          F512=$(find . -maxdepth 2 -iname '*512*.png' | head -n1)
+          if [ -n "$F192" ]; then cp "$F192" www/icon-192.png; fi
+          if [ -n "$F512" ]; then cp "$F512" www/icon-512.png; fi
+          if [ -f www/icon-512.png ]; then
+            if command -v convert >/dev/null 2>&1; then
+              convert www/icon-512.png -resize 1024x1024 assets/icon.png
+            else
+              cp www/icon-512.png assets/icon.png
+            fi
           fi
 
       - name: Build Capacitor Android project
