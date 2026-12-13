@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>MomoBazar Admin</title>
+<meta name="claude:search" content="Admin panel for the MomoBazar food delivery app. Manage customer orders and their status, restaurants, dishes, the UPI ID and the delivery fee. Syncs with the customer and rider apps through localStorage or Firebase.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f5f0ff;--card:#ffffff;--tx:#2d1b4e;--mu:#7c6a96;--bd:#e6d9ff;--br:#db2777;--gr:#059669;--am:#f59e0b;--bl:#2563eb;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#140d24;--card:#211838;--tx:#f5f0ff;--mu:#b7a8d6;--bd:#3b2c5c;--br:#f472b6;--gr:#34d399;--am:#fbbf24;--bl:#60a5fa;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(135deg,#f5f0ff 0%,#eaf4ff 50%,#fff3e6 100%);color:var(--tx);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){body{background:linear-gradient(135deg,#140d24,#0f1b2e,#2a1a14)}}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:linear-gradient(135deg,#db2777,#7c3aed);color:#fff;border:0;border-radius:10px;padding:9px 16px;font-weight:700;box-shadow:0 2px 8px rgba(124,58,237,.25);transition:transform .1s}
+button:active{transform:scale(.97)}
+button.ghost{background:var(--card);color:var(--tx);border:1px solid var(--bd);box-shadow:none}
+button.sm{padding:5px 11px;font-size:13px}
+input,select{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;width:100%;outline:none}
+input:focus,select:focus{border-color:#a855f7;box-shadow:0 0 0 3px rgba(168,85,247,.18)}
+input[type=checkbox]{width:auto;accent-color:#db2777}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(90deg,#7c3aed,#db2777,#f59e0b);box-shadow:0 4px 18px rgba(124,58,237,.3)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;flex-wrap:wrap}
+.logo{font-size:24px;font-weight:900;color:#fff;font-style:italic;letter-spacing:.5px}
+.badge{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#fff;border:1.5px solid #fff;border-radius:999px;padding:2px 9px;margin-left:8px}
+header button.ghost{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4);box-shadow:none}
+nav{display:flex;gap:8px;padding-bottom:12px;flex-wrap:wrap}
+nav button{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none}
+nav button.on{background:#fff;color:#7c3aed;border-color:#fff}
+main.wrap{padding-top:18px;padding-bottom:60px}
+h1{margin:0}
+h2{font-size:18px;margin:0 0 10px;color:var(--tx)}
+h3{font-size:15px;margin:16px 0 8px;color:#7c3aed}
+.card{background:var(--card);border:1px solid var(--bd);border-left:5px solid #a855f7;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 4px 16px rgba(124,58,237,.08)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.kpi{border-radius:14px;padding:14px;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.kpi:nth-child(1){background:linear-gradient(135deg,#7c3aed,#a855f7)}
+.kpi:nth-child(2){background:linear-gradient(135deg,#f59e0b,#f97316)}
+.kpi:nth-child(3){background:linear-gradient(135deg,#059669,#10b981)}
+.kpi:nth-child(4){background:linear-gradient(135deg,#2563eb,#06b6d4)}
+.kpi:nth-child(5){background:linear-gradient(135deg,#be123c,#e11d48)}
+.kpi b{display:block;font-size:24px}
+.kpi span{font-size:13px;opacity:.92}
+.kpi b[style]{color:#fff!important}
+.mu{color:var(--mu);font-size:13px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chips button{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:999px;padding:6px 14px;font-size:13px;box-shadow:none}
+.chips button.on{background:linear-gradient(135deg,#db2777,#7c3aed);color:#fff;border-color:transparent}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.end{justify-content:flex-end;margin-top:12px}
+.pill{font-size:12px;font-weight:800;border-radius:999px;padding:3px 11px;background:var(--bd);color:var(--tx)}
+.s-new{background:#f59e0b;color:#fff}
+.s-preparing{background:#2563eb;color:#fff}
+.s-delivered{background:#059669;color:#fff}
+.s-cancelled{background:#e11d48;color:#fff}
+.items{font-size:14px;color:var(--mu);margin:6px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+label{display:block;font-size:13px;color:var(--mu);font-weight:600}
+label input{margin-top:5px;color:var(--tx)}
+.chk{display:flex;gap:8px;align-items:center;margin:12px 0;color:var(--tx)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:linear-gradient(90deg,#f3e8ff,#fce7f3);color:#7c3aed;text-align:left;padding:8px;font-size:13px}
+td{text-align:left;padding:8px;border-bottom:1px solid var(--bd);vertical-align:middle}
+td input,td select{padding:6px}
+.rest{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;margin-bottom:8px;border-radius:12px;background:linear-gradient(90deg,rgba(168,85,247,.08),rgba(219,39,119,.06));flex-wrap:wrap}
+.warn{background:linear-gradient(90deg,#fef3c7,#fde68a);color:#78350f;border:1px solid #f59e0b;border-radius:12px;padding:12px;font-size:14px;margin-bottom:14px}
+.hero{text-align:center;padding:18px 0 4px}
+.hero h1{font-size:26px;background:linear-gradient(90deg,#db2777,#7c3aed,#2563eb);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mu);margin:6px 0 0}
+.login{max-width:440px;margin:22px auto;padding:22px;border-left-width:1px;border-top:5px solid #db2777}
+.login label{margin-bottom:12px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;padding:11px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div><span class="logo">MomoBazar</span><span class="badge">Admin</span></div>
+    <button class="ghost sm" data-act="refresh">↻ Refresh</button> <button class="ghost sm" data-act="logout">Logout</button>
+  </div>
+  <nav>
+    <button data-tab="orders">Orders</button>
+    <button data-tab="rest">Restaurants & Menu</button>
+    <button data-tab="riders">Riders</button>
+    <button data-tab="history">Payments & History</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+</div></header>
+<main class="wrap" id="app"></main>
+<div id="toast"></div>
+
+<script>
+const KEY_CAT="momobazar_catalog_v1", KEY_ORD="momobazar_live_orders_v1", KEY_FB="momobazar_fb_url", DEFAULT_FB="https://momobazar-9f848-default-rtdb.asia-southeast1.firebasedatabase.app";
+const STATUSES=[["new","New"],["preparing","Preparing"],["delivered","Delivered"],["cancelled","Cancelled"]];
+const SEED={upi:"9635414540@ybl",baseFee:40,riderPay:30,restaurants:[
+{id:1,n:"Kolkata Biryani House",c:"Biryani",e:"🍛",bg:"#f4a261",r:4.5,t:30,pr:"₹300 for two",off:"20% OFF up to ₹100",open:true,m:[["Chicken Biryani",260,0,true],["Mutton Biryani",340,0,true],["Veg Biryani",190,1,true],["Chicken Chaap",180,0,true],["Raita",40,1,true]]},
+{id:2,n:"Pizza Piazza",c:"Pizza",e:"🍕",bg:"#e76f51",r:4.2,t:35,pr:"₹500 for two",off:"Flat ₹125 OFF",open:true,m:[["Margherita",249,1,true],["Farmhouse",349,1,true],["Pepperoni",399,0,true],["Garlic Bread",129,1,true],["Choco Lava Cake",99,1,true]]},
+{id:3,n:"Burger Barn",c:"Burger",e:"🍔",bg:"#e9c46a",r:4.0,t:25,pr:"₹350 for two",off:"",open:true,m:[["Classic Chicken Burger",159,0,true],["Aloo Tikki Burger",99,1,true],["Cheese Fries",119,1,true],["Chocolate Shake",149,1,true]]},
+{id:4,n:"Dragon Wok",c:"Chinese",e:"🥡",bg:"#e63946",r:4.3,t:40,pr:"₹400 for two",off:"15% OFF",open:true,m:[["Chilli Chicken",220,0,true],["Veg Hakka Noodles",160,1,true],["Chicken Momos (8)",130,0,true],["Veg Manchow Soup",110,1,true],["Fried Rice",170,1,true]]},
+{id:5,n:"Bhojohori Manna Kitchen",c:"Bengali",e:"🐟",bg:"#2a9d8f",r:4.6,t:35,pr:"₹600 for two",off:"10% OFF",open:true,m:[["Shorshe Ilish",380,0,true],["Kosha Mangsho",320,0,true],["Basanti Pulao",150,1,true],["Aloo Posto",130,1,true],["Mishti Doi",70,1,true]]},
+{id:6,n:"Green Bowl",c:"Healthy",e:"🥗",bg:"#6a994e",r:4.4,t:20,pr:"₹350 for two",off:"Free delivery",open:true,m:[["Greek Salad",199,1,true],["Quinoa Bowl",249,1,true],["Fruit Smoothie",129,1,true],["Paneer Wrap",179,1,true]]},
+{id:7,n:"Sweet Tooth Dessert Bar",c:"Desserts",e:"🍰",bg:"#f28482",r:4.1,t:25,pr:"₹250 for two",off:"Buy 1 Get 1",open:true,m:[["Rasmalai",90,1,true],["Brownie with Ice Cream",140,1,true],["Red Velvet Slice",120,1,true],["Rosogolla (4)",80,1,true]]},
+{id:8,n:"Roll Express",c:"Rolls",e:"🌯",bg:"#b5838d",r:3.9,t:20,pr:"₹200 for two",off:"",open:true,m:[["Egg Chicken Roll",110,0,true],["Paneer Kathi Roll",120,1,true],["Double Egg Roll",80,0,true],["Mutton Roll",150,0,true]]}
+]};
+
+const arr=v=>Array.isArray(v)?v.filter(Boolean):Object.values(v||{});
+function normCat(c){c.restaurants=arr(c.restaurants);c.restaurants.forEach(r=>{r.m=arr(r.m);r.m.forEach(d=>{d[1]=Number(d[1])||0})});return c}
+let catLoaded=false, ACC={}, NR={name:"",phone:"",link:""};
+let CAT=loadCat(), ORDERS=loadOrd(), RIDERS={}, HF={rider:"all",pay:"all",status:"all"}, tab="orders", filt="all", D=null, toastT;
+const $=s=>document.querySelector(s), app=$("#app");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fb=()=>(localStorage.getItem(KEY_FB)||DEFAULT_FB||"").trim().replace(/\/+$/,"");
+const money=n=>"₹"+Math.round(n||0).toLocaleString("en-IN");
+
+function loadCat(){try{const r=JSON.parse(localStorage.getItem(KEY_CAT)||"null");if(r&&r.restaurants)return normCat(r)}catch(e){}return JSON.parse(JSON.stringify(SEED))}
+function loadOrd(){try{return JSON.parse(localStorage.getItem(KEY_ORD)||"[]")}catch(e){return[]}}
+function saveOrdLocal(){try{localStorage.setItem(KEY_ORD,JSON.stringify(ORDERS.slice(0,200)))}catch(e){}}
+function saveCat(){
+  if(fb()&&!catLoaded){toast("Menu not loaded from Firebase yet. Press Refresh and try again.");CAT=loadCat();return}
+  try{localStorage.setItem(KEY_CAT,JSON.stringify(CAT))}catch(e){}
+  const u=fb(); if(u)fetch(u+"/catalog.json"+authQ(),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(CAT)}).then(r=>toast(r.ok?"Saved and synced":"Firebase save failed")).catch(()=>toast("Firebase connection failed"));
+  else toast("Saved locally (no Firebase URL)");
+}
+async function getJ(path){
+  const r=await fetch(fb()+"/"+path+".json"+authQ());
+  if(!r.ok)throw new Error(r.status===401||r.status===403?"Permission denied. Check the Firebase rules.":"Firebase error "+r.status);
+  return r.json();
+}
+let busy=0;
+async function refresh(silent){
+  if(!SESS){draw();return}
+  await ensureTok();
+  if(!SESS)return;
+  if(fb()){try{
+    const [o,c,rd,ac]=await Promise.all([getJ("orders"),getJ("catalog"),getJ("riders").catch(()=>null),getJ("riderAccounts").catch(()=>null)]);
+    if(busy)return;
+    RIDERS=rd||{}; ACC=ac||{};
+    ORDERS=Object.values(o||{}).filter(x=>x&&x.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));saveOrdLocal();
+    if(c){CAT=normCat(c);try{localStorage.setItem(KEY_CAT,JSON.stringify(CAT))}catch(e){}}
+    catLoaded=true;
+    if(!silent)toast("Updated");
+  }catch(e){toast(e.message||"Failed to load from Firebase")}}
+  else{ORDERS=loadOrd();CAT=loadCat();if(!silent)toast("Local data loaded")}
+  const typing=app.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName);
+  if(silent&&(typing||tab==="settings"))return;
+  draw();
+}
+async function send(method,path,body){
+  await ensureTok();
+  const r=await fetch(fb()+"/"+path+".json"+authQ(),{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status===401||r.status===403?"Permission denied. Check the Firebase rules.":"Save failed ("+r.status+")");
+}
+async function updateOrder(id,patch){
+  const o=ORDERS.find(x=>x.id===id); if(!o)return;
+  if(patch.status==="delivered"&&!o.deliveredAt)patch.deliveredAt=Date.now();
+  const before={...o};
+  Object.assign(o,patch); saveOrdLocal(); draw();
+  if(!fb())return;
+  busy++;
+  try{await send("PATCH","orders/"+encodeURIComponent(id),patch)}
+  catch(e){ORDERS=ORDERS.map(x=>x.id===id?before:x);saveOrdLocal();draw();toast(e.message)}
+  finally{busy--}
+}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2400)}
+
+function ordersView(){
+  const counts={all:ORDERS.length};STATUSES.forEach(s=>counts[s[0]]=ORDERS.filter(o=>(o.status||"new")===s[0]).length);
+  const live=ORDERS.filter(o=>o.status!=="cancelled");
+  const rev=live.reduce((a,o)=>a+(o.total||0),0), cod=ORDERS.filter(o=>o.payMode==="cod").length;
+  const list=filt==="all"?ORDERS:ORDERS.filter(o=>(o.status||"new")===filt);
+  return `<div class="kpis">
+    <div class="kpi"><span>Total orders</span><b>${ORDERS.length}</b></div>
+    <div class="kpi"><span>New</span><b>${counts.new}</b></div>
+    <div class="kpi"><span>Revenue (excl. cancelled)</span><b>${money(rev)}</b></div>
+    <div class="kpi"><span>Cash on delivery</span><b>${cod}</b></div></div>
+  ${fb()?"":`<div class="warn">No Firebase URL set. Orders will only show in this browser. Set the URL in Settings.</div>`}
+  <div class="chips"><button data-filt="all" class="${filt==="all"?"on":""}">All (${counts.all})</button>${STATUSES.map(s=>`<button data-filt="${s[0]}" class="${filt===s[0]?"on":""}">${s[1]} (${counts[s[0]]})</button>`).join("")}</div>
+  ${list.length?list.map(o=>{const st=o.status||"new";return `<div class="card">
+    <div class="row"><b>${esc(o.id)}</b><span class="mu">${esc(o.time||"")}</span><span class="pill s-${esc(st)}">${esc(STATUSES.find(s=>s[0]===st)?.[1]||st)}</span></div>
+    <div><b>${esc(o.rName)}</b> <span class="mu">· ${esc(o.rArea||"")}</span></div>
+    <div class="items">${(o.items||[]).map(i=>`${esc(i.name)} × ${esc(i.qty)}`).join(", ")}</div>
+    <div class="row"><span class="mu">${esc(o.custName)} · ${esc(o.custPhone)}<br>${esc(o.custAddr)}</span><b>${money(o.total)}</b></div>
+    <div class="mu">Payment: ${esc(o.payMode)}${o.utr?" · UTR "+esc(o.utr):""}</div>
+    <div class="mu">Rider: ${o.riderId?esc(o.riderName||o.riderId)+" · "+(o.status==="delivered"?"Delivered "+dt(o.deliveredAt):o.pickedAt?"Picked up "+dt(o.pickedAt):"Accepted "+dt(o.acceptedAt)):"Not assigned"}</div>
+    <div class="row end"><select data-status="${esc(o.id)}" style="width:auto">${STATUSES.map(s=>`<option value="${s[0]}" ${st===s[0]?"selected":""}>${s[1]}</option>`).join("")}</select></div>
+  </div>`}).join(""):`<div class="mu" style="padding:30px;text-align:center">No orders.</div>`}`;
+}
+
+function restView(){
+  if(D)return editorView();
+  return `<div class="row" style="margin-bottom:8px"><h2>Restaurants (${CAT.restaurants.length})</h2><button data-act="newRest">+ New restaurant</button></div>
+  <div class="card">${CAT.restaurants.map(r=>`<div class="rest">
+    <div><b>${esc(r.e)} ${esc(r.n)}</b><div class="mu">${esc(r.c)} · ${r.m.length} dishes · ${esc(r.pr||"")}</div></div>
+    <div class="row"><button class="ghost sm" data-act="toggle" data-id="${r.id}">${r.open!==false?"Open ●":"Closed ○"}</button><button class="ghost sm" data-act="edit" data-id="${r.id}">Edit</button></div>
+  </div>`).join("")||`<div class="mu">No restaurants.</div>`}</div>`;
+}
+function fld(k,label,v,type="text",step){return `<label>${label}<input data-f="${k}" type="${type}" ${step?`step="${step}"`:""} value="${esc(v)}"></label>`}
+function editorView(){
+  return `<div class="card"><h2>${D.id?"Edit: "+esc(D.n):"New restaurant"}</h2>
+  <div class="grid2">${fld("n","Name",D.n)}${fld("c","Cuisine (e.g. Biryani)",D.c)}${fld("e","Emoji",D.e)}${fld("bg","Color (hex, e.g. #f4a261)",D.bg)}${fld("r","Rating",D.r,"number",0.1)}${fld("t","Delivery time (min)",D.t,"number")}${fld("pr","Price (e.g. ₹300 for two)",D.pr)}${fld("off","Offer (leave empty for none)",D.off)}</div>
+  <label class="chk"><input type="checkbox" data-f="open" ${D.open!==false?"checked":""}> Shop open</label>
+  <h3>Dishes</h3>
+  <div class="tw"><table><tr><th>Name</th><th>Price ₹</th><th>Type</th><th>Available</th><th></th></tr>
+  ${D.m.map((d,i)=>`<tr><td><input data-d="${i}" data-k="0" value="${esc(d[0])}"></td><td><input type="number" data-d="${i}" data-k="1" value="${esc(d[1])}"></td>
+  <td><select data-d="${i}" data-k="2"><option value="1" ${d[2]?"selected":""}>Veg</option><option value="0" ${d[2]?"":"selected"}>Non-veg</option></select></td>
+  <td><input type="checkbox" data-d="${i}" data-k="3" ${d[3]!==false?"checked":""}></td><td><button class="ghost sm" data-act="delDish" data-i="${i}">✕</button></td></tr>`).join("")}
+  </table></div>
+  <div class="row" style="margin-top:8px"><button class="ghost sm" data-act="addDish">+ Add dish</button>${D.id?`<button class="ghost sm" data-act="delRest" style="color:var(--br)">Delete restaurant</button>`:""}</div>
+  <div class="row end"><button class="ghost" data-act="cancel">Cancel</button><button data-act="saveRest">Save</button></div></div>`;
+}
+
+function ago(t){if(!t)return"—";const s=Math.round((Date.now()-t)/1000);return s<60?s+" sec ago":s<3600?Math.round(s/60)+" min ago":Math.round(s/3600)+" hr ago"}
+const dt=t=>t?new Date(t).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
+const PAYN={cod:"Cash on delivery",phonepe:"PhonePe",gpay:"Google Pay",paytm:"Paytm"};
+function ridersView(){
+  if(!fb())return `<div class="warn">To see live rider data, set the Firebase URL in Settings. The rider app must use the same URL.</div>`;
+  const nf=(k,l,ph)=>`<label>${l}<input data-nr="${k}" value="${esc(NR[k])}" placeholder="${ph}"></label>`;
+  const form=`<div class="card"><h2>Add rider</h2><p class="mu" style="margin-top:0">Create a link and send it to the rider. It works on one phone only.</p>
+  <div class="grid2">${nf("name","Name","Rider name")}${nf("phone","Phone","10 digits")}</div>
+  <div class="row end"><button data-act="addRider">Create rider link</button></div>
+  ${NR.link?`<label>Rider link<input readonly value="${esc(NR.link)}" onfocus="this.select()"></label><div class="row end"><button class="ghost sm" data-act="copyLink">Copy link</button></div>`:""}</div>`;
+  const ids=[...new Set([...Object.keys(ACC),...Object.keys(RIDERS),...ORDERS.map(o=>o.riderId).filter(Boolean)])];
+  return form+(ids.map(id=>{
+    const p=RIDERS[id]?.profile||{}, acc=ACC[id];
+    const name=acc?.name||p.name||ORDERS.find(o=>o.riderId===id)?.riderName||id;
+    const on=p.online&&Date.now()-p.lastSeen<90000;
+    const setts=Object.values(RIDERS[id]?.settlements||{}).sort((a,b)=>b.at-a.at);
+    const mine=ORDERS.filter(o=>o.riderId===id&&o.status==="delivered").sort((a,b)=>(b.deliveredAt||b.createdAt||0)-(a.deliveredAt||a.createdAt||0));
+    const active=ORDERS.filter(o=>o.riderId===id&&o.status!=="delivered"&&o.status!=="cancelled");
+    const sum=(l,f)=>l.reduce((a,x)=>a+(Number(f(x))||0),0);
+    const earn=sum(mine,o=>o.riderPay), cash=sum(mine.filter(o=>o.payMode==="cod"),o=>o.total), dep=sum(setts,x=>x.amount), due=cash-dep;
+    const loc=p.lat!=null?`<a href="https://www.openstreetmap.org/?mlat=${Number(p.lat)}&mlon=${Number(p.lng)}#map=16/${Number(p.lat)}/${Number(p.lng)}" target="_blank" rel="noopener">📍 View on map</a>`:"No location";
+    return `<div class="card">
+    <div class="row"><b style="font-size:17px">${esc(name)}</b><span class="pill ${on?"s-delivered":""}">${on?"Online":"Offline"}</span></div>
+    <div class="mu">${esc(acc?.phone||p.phone||"")} · Last seen: ${ago(p.lastSeen)} · ${loc}</div>
+    <div class="mu">Current orders: ${active.map(o=>esc(o.id)).join(", ")||"None"}</div>
+    <div class="kpis" style="margin:10px 0">
+      <div class="kpi"><span>Deliveries</span><b>${mine.length}</b></div>
+      <div class="kpi"><span>Total earnings</span><b>${money(earn)}</b></div>
+      <div class="kpi"><span>Cash collected</span><b>${money(cash)}</b></div>
+      <div class="kpi"><span>Deposited</span><b>${money(dep)}</b></div>
+      <div class="kpi"><span>Cash due</span><b>${money(due)}${due>800?" ⚠":""}</b></div>
+    </div>
+    <div class="row end"><button class="sm" data-act="deposit" data-rid="${esc(id)}" data-due="${due}">Record cash deposit</button>${acc?`<button class="ghost sm" data-act="delRider" data-rid="${esc(id)}">Remove access</button>`:""}</div>
+    <h3>Recent deliveries</h3>
+    ${mine.slice(0,10).map(o=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--bd)"><span>${esc(o.id)} · ${esc(o.custName)} · ${esc(o.rName)}</span><span class="mu">${esc(PAYN[o.payMode]||o.payMode)} · ${money(o.total)} · Earn ${money(o.riderPay)}</span></div>`).join("")||`<div class="mu">No deliveries</div>`}
+    <h3>Cash deposits (settlement)</h3>
+    ${setts.slice(0,10).map(x=>`<div class="row" style="padding:4px 0"><span>${money(x.amount)}</span><span class="mu">${dt(x.at)} · Due after: ${money(x.codDueAfter)}</span></div>`).join("")||`<div class="mu">No deposits</div>`}
+    </div>`}).join("")||`<div class="mu" style="padding:30px;text-align:center">No riders yet.</div>`);
+}
+function historyView(){
+  const riderIds=[...new Map(ORDERS.filter(o=>o.riderId).map(o=>[o.riderId,o.riderName||o.riderId])).entries()];
+  const rows=ORDERS.filter(o=>(HF.rider==="all"||o.riderId===HF.rider)&&(HF.pay==="all"||o.payMode===HF.pay)&&(HF.status==="all"||(o.status||"new")===HF.status))
+    .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const del=rows.filter(o=>o.status==="delivered");
+  const sum=(arr,f)=>arr.reduce((a,o)=>a+(f(o)||0),0);
+  const cod=sum(del.filter(o=>o.payMode==="cod"),o=>o.total);
+  const online=sum(del.filter(o=>o.payMode!=="cod"),o=>o.total);
+  const riderPay=sum(del,o=>o.riderPay);
+  const sel=(k,opts)=>`<select data-hf="${k}" style="width:auto">${opts.map(([v,l])=>`<option value="${esc(v)}" ${HF[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  return `<div class="kpis">
+    <div class="kpi"><span>Orders (filtered)</span><b>${rows.length}</b></div>
+    <div class="kpi"><span>COD collected</span><b>${money(cod)}</b></div>
+    <div class="kpi"><span>Online payments (UPI)</span><b>${money(online)}</b></div>
+    <div class="kpi"><span>Riders' total earnings</span><b>${money(riderPay)}</b></div></div>
+  <div class="row" style="margin-bottom:10px;gap:8px">${sel("rider",[["all","All riders"],...riderIds])} ${sel("pay",[["all","All payments"],...Object.entries(PAYN)])} ${sel("status",[["all","All statuses"],...STATUSES])}</div>
+  <div class="card tw"><table><tr><th>Time</th><th>Orders</th><th>Customer</th><th>Restaurant</th><th>Payment</th><th>Amount</th><th>UTR</th><th>Riders</th><th>Earn</th><th>Status</th></tr>
+  ${rows.map(o=>`<tr><td>${dt(o.createdAt)}</td><td>${esc(o.id)}</td><td>${esc(o.custName)}<div class="mu">${esc(o.custPhone)}</div></td><td>${esc(o.rName)}</td><td>${esc(PAYN[o.payMode]||o.payMode)}</td><td>${money(o.total)}</td><td>${esc(o.utr||"—")}</td><td>${esc(o.riderName||"—")}</td><td>${o.riderPay?money(o.riderPay):"—"}</td><td>${esc(STATUSES.find(s=>s[0]===(o.status||"new"))?.[1]||o.status)}</td></tr>`).join("")||`<tr><td colspan="10" class="mu">No records</td></tr>`}
+  </table></div>
+  ${fb()?"":`<div class="warn">No Firebase URL, so only this browser's orders are shown. Set the URL in Settings to see rider names and locations.</div>`}`;
+}
+const AUTH_KEY="momobazar_admin_session", APIKEY_KEY="momobazar_web_api_key";
+let SESS=(()=>{try{return JSON.parse(localStorage.getItem(AUTH_KEY)||"null")}catch(e){return null}})();
+const WEB_API_KEY="AIzaSyAVsU2C3nqoNOOeMpqA008uA-7P9rFzqGE";
+const apiKey=()=>WEB_API_KEY;
+const authQ=()=>SESS&&SESS.idToken?"?auth="+encodeURIComponent(SESS.idToken):"";
+function setSess(x){SESS=x;try{localStorage.setItem(AUTH_KEY,JSON.stringify(x))}catch(e){}}
+async function signIn(email,pw){
+  const k=apiKey(); if(!k||k.startsWith("PASTE")) throw new Error("Web API key is not set in the code");
+  const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+k,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password:pw,returnSecureToken:true})});
+  const j=await r.json();
+  if(!r.ok) throw new Error(({EMAIL_NOT_FOUND:"Email not found",INVALID_PASSWORD:"Wrong password",INVALID_LOGIN_CREDENTIALS:"Wrong email or password",API_KEY_INVALID:"Invalid Web API key",USER_DISABLED:"This account is disabled"})[j.error?.message]||j.error?.message||"Login failed");
+  setSess({idToken:j.idToken,refreshToken:j.refreshToken,exp:Date.now()+Number(j.expiresIn)*1000,email:j.email});
+}
+async function refreshTok(){
+  const r=await fetch("https://securetoken.googleapis.com/v1/token?key="+apiKey(),{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(SESS.refreshToken)});
+  const j=await r.json(); if(!r.ok) throw Object.assign(new Error("Session expired"),{expired:true});
+  setSess({idToken:j.id_token,refreshToken:j.refresh_token,exp:Date.now()+Number(j.expires_in)*1000,email:SESS.email});
+}
+async function ensureTok(){ if(SESS&&Date.now()>SESS.exp-60000){ try{await refreshTok()}catch(e){ if(e.expired)logout(true) } } }
+function logout(silent){ SESS=null; try{localStorage.removeItem(AUTH_KEY)}catch(e){} draw(); if(!silent) toast("Logged out"); }
+function loginView(){return `<div class="hero"><h1>Admin Login</h1></div>
+<div class="card login">
+  <label>Email<input id="le" type="email" autocomplete="username"></label>
+  <label>Password<input id="lp" type="password"></label>
+  <div class="row end"><button data-act="login">Login</button></div>
+</div>`}
+function settingsView(){
+  return `<div class="card"><h2>Payment & delivery</h2>
+  <div class="grid2"><label>UPI ID<input id="upi" value="${esc(CAT.upi||SEED.upi)}"></label>
+  <label>Base delivery fee (₹)<input id="fee" type="number" value="${esc(CAT.baseFee??SEED.baseFee)}"></label>
+  <label>Rider pay per delivery (₹)<input id="rpay" type="number" value="${esc(CAT.riderPay??SEED.riderPay)}"></label></div>
+  <div class="row end"><button data-act="saveSettings">Save</button></div></div>
+  <div class="card"><h2>Firebase sync</h2><p class="mu" style="margin-top:0">If the apps run on different phones or domains, enter the Firebase Realtime Database URL (e.g. https://your-app-default-rtdb.firebaseio.com). It must match FB_URL in the customer and rider apps.</p>
+  <label>Firebase URL<input id="fburl" value="${esc(fb())}" placeholder="https://...firebaseio.com"></label>
+  <div class="row end"><button data-act="saveFb">Save</button></div></div>`;
+}
+
+function draw(){
+  if(!SESS){document.querySelector("header").style.display="none";app.innerHTML=loginView();return}
+  document.querySelector("header").style.display="";
+  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+  app.innerHTML = tab==="orders"?ordersView():tab==="rest"?restView():tab==="riders"?ridersView():tab==="history"?historyView():settingsView();
+}
+
+function newDraft(r){return r?JSON.parse(JSON.stringify(r)):{id:null,n:"",c:"",e:"🍽️",bg:"#e23744",r:4.0,t:30,pr:"",off:"",open:true,m:[]}}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-tab],[data-filt],[data-act]"); if(!t||!SESS&&t.dataset.act!=="login")return;
+  if(t.dataset.tab){tab=t.dataset.tab;D=null;draw();return}
+  if(t.dataset.filt){filt=t.dataset.filt;draw();return}
+  const a=t.dataset.act, id=+t.dataset.id;
+  if(a==="refresh")return refresh();
+  if(a==="toggle"){const r=CAT.restaurants.find(x=>x.id===id);r.open=r.open===false;saveCat();return draw()}
+  if(a==="edit"){D=newDraft(CAT.restaurants.find(x=>x.id===id));return draw()}
+  if(a==="newRest"){D=newDraft();return draw()}
+  if(a==="cancel"){D=null;return draw()}
+  if(a==="addDish"){D.m.push(["New dish",100,1,true]);return draw()}
+  if(a==="delDish"){D.m.splice(+t.dataset.i,1);return draw()}
+  if(a==="delRest"){if(!confirm("Delete this restaurant?"))return;CAT.restaurants=CAT.restaurants.filter(x=>x.id!==D.id);D=null;saveCat();return draw()}
+  if(a==="saveRest"){
+    if(!D.n.trim())return toast("Enter a name");
+    D.m=D.m.filter(d=>d[0]&&d[0].trim());
+    D.v=D.m.length&&D.m.every(d=>d[2])?1:0;
+    if(D.id){const i=CAT.restaurants.findIndex(x=>x.id===D.id);CAT.restaurants[i]=D}
+    else{D.id=Math.max(0,...CAT.restaurants.map(x=>x.id))+1;CAT.restaurants.push(D)}
+    D=null;saveCat();return draw();
+  }
+  if(a==="saveSettings"){const u=$("#upi").value.trim(),f=+$("#fee").value,p=+$("#rpay").value;
+    if(!/^[\w.-]+@[\w.-]+$/.test(u))return toast("Enter a valid UPI ID");
+    if(!(f>=0&&p>=0))return toast("Fees cannot be negative");
+    CAT.upi=u;CAT.baseFee=f;CAT.riderPay=p;saveCat();return}
+  if(a==="addRider"){const n=NR.name.trim();
+    if(!n)return toast("Enter a name");
+    const code=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");
+    send("PUT","invites/"+code,{name:n,phone:NR.phone.trim()}).then(()=>{NR={name:"",phone:"",link:new URL("rider.html",location.href).href+"#k="+code};draw();toast("Link ready")}).catch(e=>toast(e.message));return}
+  if(a==="copyLink"){navigator.clipboard.writeText(NR.link).then(()=>toast("Link copied")).catch(()=>toast("Select the link and copy it"));return}
+  if(a==="delRider"){if(!confirm("Remove this rider's access?"))return;const rid=t.dataset.rid,code=ACC[rid]?.code;
+    (code?send("DELETE","invites/"+code):Promise.resolve()).then(()=>send("DELETE","riderAccounts/"+rid)).then(()=>refresh()).catch(e=>toast(e.message));return}
+  if(a==="deposit"){const due=+t.dataset.due, v=prompt("Cash received from rider (₹)",Math.max(0,due)); if(v===null)return;
+    const amt=Number(v); if(!(amt>0))return toast("Enter an amount above 0");
+    send("POST","riders/"+t.dataset.rid+"/settlements",{amount:amt,at:Date.now(),codDueAfter:due-amt}).then(()=>{toast("Deposit recorded");refresh(true)}).catch(e=>toast(e.message));return}
+  if(a==="login"){
+    signIn($("#le").value.trim(),$("#lp").value).then(()=>{toast("Login successful");refresh()}).catch(err=>toast(err.message));
+    return;
+  }
+  if(a==="logout")return logout();
+  if(a==="saveFb"){const v=$("#fburl").value.trim().replace(/\/+$/,"");try{localStorage.setItem(KEY_FB,v)}catch(e){}toast(v?"Firebase URL saved":"Firebase URL removed");return refresh()}
+});
+document.addEventListener("input",e=>{
+  const t=e.target; if(t.dataset.nr){NR[t.dataset.nr]=t.value;return}
+  if(!D)return;
+  if(t.dataset.f){const k=t.dataset.f;D[k]=(k==="r"||k==="t")?+t.value:t.value}
+  else if(t.dataset.d!==undefined){const i=+t.dataset.d,k=+t.dataset.k;D.m[i][k]=k===1?+t.value:t.value}
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.hf){HF[t.dataset.hf]=t.value;draw();return}
+  if(t.dataset.status){t.blur();updateOrder(t.dataset.status,{status:t.value});return}
+  if(!D)return;
+  if(t.dataset.f==="open")D.open=t.checked;
+  else if(t.dataset.d!==undefined){const i=+t.dataset.d,k=+t.dataset.k;D.m[i][k]=k===1||k===2?+t.value:k===3?t.checked:t.value}
+});
+
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.target.id==="le"||e.target.id==="lp"))$('[data-act="login"]').click()});
+
+refresh();
+setInterval(()=>{if(fb()&&!D&&SESS)refresh(true)},15000);
+</script>
+</body>
+</html>

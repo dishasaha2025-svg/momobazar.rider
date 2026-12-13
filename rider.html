@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MomoBazar Rider</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#7c3aed">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f5f0ff;--card:#fff;--tx:#2d1b4e;--mu:#7c6a96;--bd:#e6d9ff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#140d24;--card:#211838;--tx:#f5f0ff;--mu:#b7a8d6;--bd:#3b2c5c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom,0px)}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+header{position:sticky;top:0;background:linear-gradient(90deg,#7c3aed,#db2777,#f59e0b);color:#fff;padding:env(safe-area-inset-top,0px) 0 0;z-index:5}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header .row{padding:11px 0}
+.logo{font-size:21px;font-weight:900;font-style:italic}
+button,.btn{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;background:linear-gradient(135deg,#db2777,#7c3aed);color:#fff;text-decoration:none;display:inline-block}
+button.ghost,.btn.ghost{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+header button{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5);color:#fff;padding:6px 12px;font-size:13px}
+header button.on{background:#fff;color:#059669}
+nav{display:flex;gap:8px;padding-bottom:11px}
+nav button{flex:1}
+header nav button.on{color:#7c3aed}
+main.wrap{padding-top:14px;padding-bottom:50px}
+#lk{font:inherit;width:100%;margin-top:12px;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.mu{color:var(--mu);font-size:13px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cash{background:#fef3c7;color:#78350f;border-radius:10px;padding:8px 10px;font-weight:800;margin-top:8px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpis .card{margin:0}.kpis b{display:block;font-size:23px}
+.empty{text-align:center;padding:36px 12px;color:var(--mu)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2d1b4e;color:#fff;padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;max-width:90vw;width:max-content}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><div class="wrap" id="head">
+  <div class="row"><span class="logo">MomoBazar <small>Rider</small></span>
+    <span><button data-act="online" id="onbtn">Go online</button></span></div>
+  <nav><button data-tab="new">New orders</button><button data-tab="mine">My orders</button><button data-tab="money">Earnings</button></nav>
+</div></header>
+<main class="wrap" id="app"></main>
+<div id="toast" role="status"></div>
+<script>
+const DB=(localStorage.getItem("momobazar_fb_url")||"https://momobazar-9f848-default-rtdb.asia-southeast1.firebasedatabase.app").replace(/\/+$/,"");
+const API_KEY="AIzaSyAVsU2C3nqoNOOeMpqA008uA-7P9rFzqGE";
+const SKEY="momobazar_rider_session", OKEY="momobazar_rider_online";
+const PAYN={cod:"Cash on delivery",phonepe:"PhonePe",gpay:"Google Pay",paytm:"Paytm"};
+const $=s=>document.querySelector(s), app=$("#app");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"₹"+Math.round(Number(n)||0).toLocaleString("en-IN");
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let S=store.get(SKEY), ME=null, ORDERS=[], SETTS=[], PAY=30, tab="new", online=!!store.get(OKEY), pos=null, watch=null, busy=false, loaded=false, toastT;
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),3000)}
+
+async function auth(url,opts){const r=await fetch(url,opts);const j=await r.json();if(!r.ok)throw Object.assign(new Error(j.error?.message||"Connection failed"),{status:r.status});return j}
+async function register(){
+  const j=await auth("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+API_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({returnSecureToken:true})});
+  S={uid:j.localId,idToken:j.idToken,refreshToken:j.refreshToken,exp:Date.now()+j.expiresIn*1000};store.set(SKEY,S);
+}
+let failed="", starting=false, pasted="";
+async function start(){
+  if(starting)return; starting=true; failed=""; draw();
+  try{
+    if(!S)await register();
+    await load(); if(S&&!ME)await claim(); if(S&&ME){track();beat()}
+  }catch(e){failed=/ADMIN_ONLY|OPERATION_NOT_ALLOWED/.test(e.message)?"Rider sign-in is switched off. Ask the admin to enable Anonymous sign-in in Firebase.":"Could not connect. Check your internet.";draw()}
+  starting=false;
+}
+async function token(){
+  if(Date.now()>S.exp-60000){
+    try{const j=await auth("https://securetoken.googleapis.com/v1/token?key="+API_KEY,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(S.refreshToken)});
+      S={uid:S.uid,idToken:j.id_token,refreshToken:j.refresh_token,exp:Date.now()+j.expires_in*1000};store.set(SKEY,S)}
+    catch(e){if(e.status===400)end();throw e}
+  }
+  return S.idToken;
+}
+async function db(path,opts={}){
+  const t=await token();
+  const r=await fetch(DB+"/"+path+".json?auth="+encodeURIComponent(t),opts);
+  if(!r.ok)throw Object.assign(new Error(r.status===412?"This order just changed. Try again.":r.status===401||r.status===403?"Permission denied":"Server error "+r.status),{status:r.status});
+  return r;
+}
+const get=async p=>(await db(p)).json();
+
+/* read the latest order, change it, and write only if nobody else changed it meanwhile */
+async function change(id,fn){
+  const p="orders/"+encodeURIComponent(id);
+  let r;
+  try{r=await db(p,{headers:{"X-Firebase-ETag":"true"}})}catch(e){if(e.status)throw e;r=await db(p)}
+  const etag=r.headers.get("ETag"), o=await r.json();
+  if(!o)throw new Error("Order not found");
+  fn(o);
+  const put={method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)};
+  if(!etag)return db(p,put);
+  /* if the browser cannot send the check, the database rules still stop two riders taking one order */
+  try{await db(p,{...put,headers:{...put.headers,"if-match":etag}})}catch(e){if(e.status)throw e;await db(p,put)}
+}
+const isOpen=o=>o.status!=="delivered"&&o.status!=="cancelled";
+const mine=()=>ORDERS.filter(o=>o.riderId===S.uid);
+
+async function load(){
+  if(!S)return draw();
+  try{
+    ME=await get("riderAccounts/"+S.uid);
+    if(!ME){loaded=true;return draw()}
+    const [o,st,rp]=await Promise.all([get("orders"),get("riders/"+S.uid+"/settlements"),get("catalog/riderPay")]);
+    ORDERS=Object.values(o||{}).filter(x=>x&&x.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    SETTS=Object.values(st||{}); PAY=rp??30; loaded=true; alertNew();
+    draw();
+  }catch(e){toast(e.message)}
+}
+async function claim(){
+  const code=((pasted||location.hash).match(/#k=([a-f0-9]{32})\s*$/)||[])[1];
+  if(!code)return;
+  const inv=await get("invites/"+code);
+  if(!inv||inv.uid&&inv.uid!==S.uid)return;
+  const put=(p,v)=>db(p,{method:"PUT",body:JSON.stringify(v)});
+  if(!inv.uid)await put("invites/"+code,{...inv,uid:S.uid});
+  await put("riderAccounts/"+S.uid,{name:inv.name,phone:inv.phone||"",code});
+  await load();
+}
+async function beat(){
+  if(!S||!ME)return;
+  const p={id:S.uid,name:ME.name,phone:ME.phone||"",online,lastSeen:Date.now(),activeOrder:mine().filter(isOpen).map(o=>o.id).join(", ")};
+  if(online&&pos){p.lat=pos.lat;p.lng=pos.lng}
+  try{await db("riders/"+S.uid+"/profile",{method:"PUT",body:JSON.stringify(p)})}catch(e){toast(e.message)}
+}
+let seen=null, actx=null, lock=null;
+function sound(){try{actx=actx||new AudioContext();actx.resume()}catch(e){}}
+function alertNew(){
+  const ids=ORDERS.filter(o=>!o.riderId&&isOpen(o)).map(o=>o.id);
+  if(online&&seen&&ids.some(i=>!seen.has(i))){
+    toast("New order!");navigator.vibrate?.([300,150,300]);
+    if(actx)[0,.35,.7].forEach(d=>{const o=actx.createOscillator(),t=actx.currentTime+d;o.frequency.value=880;o.connect(actx.destination);o.start(t);o.stop(t+.22)});
+  }
+  seen=new Set(ids);
+}
+async function awake(){
+  try{
+    if(online&&!document.hidden&&(!lock||lock.released))lock=await navigator.wakeLock?.request("screen");
+    if(!online&&lock){await lock.release();lock=null}
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{awake();if(!document.hidden&&S&&ME){load();beat()}});
+document.addEventListener("click",sound);
+function track(){
+  awake();
+  if(online&&watch===null&&navigator.geolocation)
+    watch=navigator.geolocation.watchPosition(g=>{pos={lat:+g.coords.latitude.toFixed(5),lng:+g.coords.longitude.toFixed(5)}},()=>toast("Location is off. Allow location access."),{enableHighAccuracy:true});
+  if(!online&&watch!==null){navigator.geolocation.clearWatch(watch);watch=null;pos=null}
+}
+function end(){
+  S=ME=null;seen=null;ORDERS=[];SETTS=[];loaded=false;online=false;track();
+  try{localStorage.removeItem(SKEY);localStorage.removeItem(OKEY)}catch(e){}
+  failed="Your session ended. Press Retry.";draw();
+}
+
+function card(o,buttons){
+  const cod=o.payMode==="cod";
+  return `<div class="card">
+  <div class="row"><b>${esc(o.id)}</b><span class="mu">${esc(o.time||"")} · ${esc(o.status||"new")}</span></div>
+  <div><b>Pickup:</b> ${esc(o.rName)} <span class="mu">${esc(o.rArea||"")}</span></div>
+  <div><b>Drop:</b> ${esc(o.custName)}, ${esc(o.custAddr)}</div>
+  <div class="mu">${(o.items||[]).filter(Boolean).map(i=>`${esc(i.name)} × ${esc(i.qty)}`).join(", ")}</div>
+  <div class="${cod?"cash":"mu"}">${cod?"Collect cash: "+money(o.total):money(o.total)+" · "+esc(PAYN[o.payMode]||o.payMode)+" · online, do not collect cash"}</div>
+  <div class="mu">You earn ${money(o.riderPay??PAY)}</div>
+  <div class="acts">${buttons}</div></div>`;
+}
+function draw(){
+  $("header").style.display=S&&ME?"":"none";
+  if(!S){app.innerHTML=`<div class="empty">${esc(failed||"Connecting…")}${failed?`<div class="acts" style="justify-content:center"><button data-act="reload">Retry</button></div>`:""}</div>`;return}
+  if(!ME){app.innerHTML=`<div class="empty">${loaded?"Paste the rider link the admin sent you. If it does not work, ask for a new one.":"Loading…"}${loaded?`<input id="lk" placeholder="Rider link" aria-label="Rider link">`:""}<div class="acts" style="justify-content:center"><button data-act="reload">Try again</button></div></div>`;return}
+  $("#onbtn").textContent=online?"● Online":"Go online";$("#onbtn").classList.toggle("on",online);
+  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+  const b=(act,o,label,cls="")=>`<button class="${cls}" data-act="${act}" data-id="${esc(o.id)}">${label}</button>`;
+  if(tab==="new"){
+    const l=ORDERS.filter(o=>!o.riderId&&isOpen(o));
+    app.innerHTML=!online?`<div class="empty">Go online to see new orders.</div>`:l.map(o=>card(o,b("accept",o,"Accept order"))).join("")||`<div class="empty">No new orders right now.</div>`;
+  }else if(tab==="mine"){
+    const l=mine().filter(isOpen);
+    app.innerHTML=l.map(o=>card(o,
+      `<a class="btn ghost" href="tel:${esc(String(o.custPhone||"").replace(/[^\d+]/g,""))}">📞 Call</a>
+       <a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.pickedAt?o.custAddr||"":(o.rName||"")+" "+(o.rArea||""))}">📍 Map</a>`+
+      (o.pickedAt?b("deliver",o,"Mark delivered"):b("pick",o,"Picked up")+b("release",o,"Release","ghost")))).join("")||`<div class="empty">You have no active order.</div>`;
+  }else{
+    const done=mine().filter(o=>o.status==="delivered");
+    const sum=(l,f)=>l.reduce((a,x)=>a+(Number(f(x))||0),0);
+    const today=done.filter(o=>new Date(o.deliveredAt||0).toDateString()===new Date().toDateString());
+    const due=sum(done.filter(o=>o.payMode==="cod"),o=>o.total)-sum(SETTS,x=>x.amount);
+    const k=(l,v)=>`<div class="card"><span class="mu">${l}</span><b>${v}</b></div>`;
+    app.innerHTML=`<div class="kpis">${k("Today's earnings",money(sum(today,o=>o.riderPay)))}${k("Total earnings",money(sum(done,o=>o.riderPay)))}${k("Deliveries",done.length)}${k("Cash to deposit",money(due))}</div>`+
+      done.slice(0,20).map(o=>`<div class="card row"><span>${esc(o.id)}<div class="mu">${esc(o.custName)}</div></span><span>${money(o.total)}<div class="mu">Earned ${money(o.riderPay)}</div></span></div>`).join("");
+  }
+}
+const ACTIONS={
+  accept:o=>{if(o.riderId||!isOpen(o))throw new Error("This order is already taken or closed");Object.assign(o,{riderId:S.uid,riderName:ME.name,riderPay:PAY,acceptedAt:Date.now()})},
+  pick:o=>{own(o);o.pickedAt=Date.now()},
+  deliver:o=>{own(o);o.status="delivered";o.deliveredAt=Date.now()},
+  release:o=>{own(o);delete o.riderId;delete o.riderName;delete o.riderPay;delete o.acceptedAt}
+};
+function own(o){if(o.riderId!==S.uid||!isOpen(o))throw new Error("This order is no longer yours")}
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-tab],[data-act]");if(!t)return;
+  if(t.dataset.tab){tab=t.dataset.tab;return draw()}
+  const a=t.dataset.act,id=t.dataset.id;
+  if(a==="reload"){pasted=$("#lk")?.value.trim()||pasted;return start()}
+  if(a==="online"){online=!online;store.set(OKEY,online);track();draw();return beat()}
+  if(busy)return;
+  const o=ORDERS.find(x=>x.id===id);
+  if(a==="deliver"&&o&&!confirm(o.payMode==="cod"?"Did you collect "+money(o.total)+" in cash?":"Mark this order delivered?"))return;
+  if(a==="release"&&!confirm("Release this order for another rider?"))return;
+  busy=true;t.disabled=true;
+  try{await change(id,ACTIONS[a]);if(a==="accept")tab="mine"}catch(err){toast(err.message)}
+  busy=false;await load();beat();
+});
+window.addEventListener("hashchange",start);
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+start();
+setInterval(()=>{if(S&&ME&&!busy)load();else if(S&&!ME&&!loaded)start()},10000);
+setInterval(()=>{if(online)beat()},30000);
+</script>
+</body>
+</html>
